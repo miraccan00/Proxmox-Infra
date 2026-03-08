@@ -1,0 +1,43 @@
+# ──────────────────────────────────────────────
+# Kubespray - k8s_cluster group vars
+# ──────────────────────────────────────────────
+
+# Cilium-specific configuration
+cilium_enable_hubble: true
+cilium_hubble_install: true
+cilium_hubble_metrics_enabled:
+  - dns
+  - drop
+  - tcp
+  - flow
+  - port-distribution
+  - icmp
+
+# Kube-proxy replacement (Cilium handles routing)
+cilium_kube_proxy_replacement: strict
+
+# Enable BPF masquerade
+cilium_enable_bpf_masquerade: true
+
+# Helm deployment for Cilium
+cilium_install_method: helm
+
+# Container runtime settings
+container_manager: containerd
+containerd_registries_mirrors:
+  - prefix: docker.io
+    mirrors:
+      - host: https://registry-1.docker.io
+        capabilities: ["pull", "resolve"]
+
+# Kubeconfig
+kubeconfig_localhost: true
+kubectl_localhost: true
+
+# Feature gates (optional)
+kube_feature_gates:
+  - "GracefulNodeShutdown=true"
+
+# Resource reservations for system
+kube_reserved: true
+system_reserved: true

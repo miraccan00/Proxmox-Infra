@@ -1,0 +1,32 @@
+# Terraform
+*.tfstate
+*.tfstate.backup
+.terraform/
+.terraform.lock.hcl
+*.tfvars
+!*.tfvars.example
+
+# Packer
+packer_cache/
+*.box
+
+# Ansible / Kubespray
+*.retry
+kubespray/venv/
+
+# SSH keys
+*.pem
+id_rsa*
+id_ed25519*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Secrets
+secrets/
+*.key

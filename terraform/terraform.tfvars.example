@@ -1,0 +1,37 @@
+# ─── Proxmox Connection ──────────────────────
+proxmox_api_url          = "https://pve.example.com:8006/api2/json"
+proxmox_api_token_id     = "terraform@pam!terraform"
+proxmox_api_token_secret = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+proxmox_node             = "pve"
+proxmox_insecure         = true
+
+# ─── Template ────────────────────────────────
+template_name = "ubuntu-2204-template"
+
+# ─── Storage / Network ───────────────────────
+storage_pool = "local-lvm"
+bridge       = "vmbr0"
+vlan_tag     = -1
+
+# ─── IP Addressing ──────────────────────────
+ip_base    = "10.0.50."
+gateway    = "10.0.50.1"
+nameserver = "1.1.1.1 8.8.8.8"
+
+# ─── Masters (3x) ───────────────────────────
+master_count     = 3
+master_cores     = 2
+master_memory    = 4096
+master_disk_size = 30
+master_ip_offset = 10    # -> 10.0.50.10, .11, .12
+
+# ─── Workers (5x) ───────────────────────────
+worker_count     = 5
+worker_cores     = 4
+worker_memory    = 8192
+worker_disk_size = 50
+worker_ip_offset = 20    # -> 10.0.50.20, .21, .22, .23, .24
+
+# ─── Cloud-Init ─────────────────────────────
+ci_user        = "ubuntu"
+ssh_public_key = "ssh-ed25519 AAAAC3... user@host"

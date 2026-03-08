@@ -1,0 +1,8 @@
+proxmox_api_url          = "https://pve.example.com:8006/api2/json"
+proxmox_api_token_id     = "terraform@pam!packer"
+proxmox_api_token_secret = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+proxmox_node             = "pve"
+vm_id                    = 9000
+template_name            = "ubuntu-2204-template"
+storage_pool             = "local-lvm"
+bridge                   = "vmbr0"

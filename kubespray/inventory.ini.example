@@ -1,0 +1,37 @@
+# Kubespray Inventory - Static Example
+# In practice, generate this from Terraform:
+#   terraform output -raw kubespray_inventory > ../kubespray/inventory.ini
+
+[all]
+k8s-master-1 ansible_host=10.0.50.10 ip=10.0.50.10 ansible_user=ubuntu
+k8s-master-2 ansible_host=10.0.50.11 ip=10.0.50.11 ansible_user=ubuntu
+k8s-master-3 ansible_host=10.0.50.12 ip=10.0.50.12 ansible_user=ubuntu
+k8s-worker-1 ansible_host=10.0.50.20 ip=10.0.50.20 ansible_user=ubuntu
+k8s-worker-2 ansible_host=10.0.50.21 ip=10.0.50.21 ansible_user=ubuntu
+k8s-worker-3 ansible_host=10.0.50.22 ip=10.0.50.22 ansible_user=ubuntu
+k8s-worker-4 ansible_host=10.0.50.23 ip=10.0.50.23 ansible_user=ubuntu
+k8s-worker-5 ansible_host=10.0.50.24 ip=10.0.50.24 ansible_user=ubuntu
+
+[kube_control_plane]
+k8s-master-1
+k8s-master-2
+k8s-master-3
+
+[etcd]
+k8s-master-1
+k8s-master-2
+k8s-master-3
+
+[kube_node]
+k8s-worker-1
+k8s-worker-2
+k8s-worker-3
+k8s-worker-4
+k8s-worker-5
+
+[calico_rr]
+
+[k8s_cluster:children]
+kube_control_plane
+kube_node
+calico_rr
