@@ -1,0 +1,10 @@
+name: ansible-master-1
+ip: 10.90.208.30
+template_vm_id: 9000   # ubuntu-2404-k8s
+
+cores: 2
+memory: 4096
+disk_size: 30
+
+tags: [ansible, management]
+description: "Ansible control node for Kubespray"

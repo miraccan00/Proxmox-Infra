@@ -1,0 +1,11 @@
+name: bly-gitlab-runner-1
+ip: 10.90.208.130
+template_vm_id: 9001   # ubuntu-2404-generic
+
+cores: 4
+memory: 8192   # 25 concurrent job: K3s(~1GB) + runner(~256MB) + 25×pod(~256MB) ≈ 8GB
+disk_size: 50  # container images + build artifacts; bump to 100GB for heavy Docker builds
+file_format: qcow2
+
+tags: [runner, gitlab]
+description: "Gitlab Runner VM K3S"

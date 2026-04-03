@@ -1,0 +1,11 @@
+name: bind-2
+ip: 10.90.208.17
+template_vm_id: 9001   # ubuntu-2404-generic
+node: pve03
+
+cores: 1
+memory: 1024
+disk_size: 20
+
+tags: [dns, infrastructure]
+description: "Secondary BIND DNS server"

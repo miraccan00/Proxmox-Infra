@@ -1,0 +1,17 @@
+---
+# Test SSH connectivity to all VMs in the inventory.
+#
+# Usage:
+#   ansible-playbook -i dynamic_inventory.json playbooks/ping.yml
+#   ansible-playbook -i inventory/hosts.yml playbooks/ping.yml
+#
+# Or via Makefile:
+#   make ssh-test
+
+- name: Ping all VMs
+  hosts: all
+  gather_facts: false
+
+  tasks:
+    - name: Ping
+      ansible.builtin.ping:

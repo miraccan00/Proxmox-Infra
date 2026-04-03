@@ -1,0 +1,99 @@
+# ──────────────────────────────────────────────
+# COMMON LAYER — Ubuntu 24.04 LTS (Noble)
+# Applied to ALL golden images before profile-
+# specific steps. Add anything that every VM
+# should have: monitoring agents, base tools, etc.
+# ──────────────────────────────────────────────
+
+# Replace the stripped KVM kernel with full generic kernel
+# so IPVS and other modules are available (required for Kubernetes)
+kernel_upgrade: true
+kernel_package: "linux-image-generic"
+kernel_purge_kvm: true   # remove linux-image-kvm after installing generic
+
+packages:
+  - qemu-guest-agent       # Proxmox integration
+  - curl
+  - wget
+  - git
+  - vim
+  - htop
+  - jq
+  - net-tools
+  - bash-completion
+  - ca-certificates
+  - gnupg2
+  - apt-transport-https
+  - software-properties-common
+  - nfs-common
+  - open-iscsi
+  - chrony                 # NTP time sync
+  - rsync
+  - unzip
+  - python3
+  - python3-pip
+
+commands:
+  # Enable QEMU guest agent
+  - "systemctl enable qemu-guest-agent"
+
+  # Configure chrony for time sync
+  - "systemctl enable chrony"
+
+  # ── Disable automatic kernel upgrades (templates are rebuilt periodically) ──
+  - |
+    cat > /etc/apt/apt.conf.d/51no-kernel-upgrades << 'EOF'
+    Unattended-Upgrade::Package-Blacklist {
+        "linux-image-*";
+        "linux-headers-*";
+        "linux-modules-*";
+        "linux-modules-extra-*";
+    };
+    EOF
+
+  # ── MOTD: show hostname, IPs, DNS on SSH login ──
+  - |
+    cat > /etc/update-motd.d/99-sysinfo << 'MOTD'
+    #!/bin/bash
+    printf "\n"
+    printf " ┌─────────────────────────────────────────┐\n"
+    printf " │  Hostname : %-28s│\n" "$(hostname -f)"
+    printf " │  Kernel   : %-28s│\n" "$(uname -r)"
+    printf " │  OS       : %-28s│\n" "$(lsb_release -ds 2>/dev/null)"
+    printf " ├─────────────────────────────────────────┤\n"
+    printf " │  IPs      :                             │\n"
+    ip -4 addr show scope global 2>/dev/null | awk '/inet /{printf " │               %-26s│\n", $2}'
+    printf " │  DNS      :                             │\n"
+    grep '^nameserver' /etc/resolv.conf 2>/dev/null | awk '{printf " │               %-26s│\n", $2}'
+    printf " └─────────────────────────────────────────┘\n"
+    printf "\n"
+    MOTD
+    chmod +x /etc/update-motd.d/99-sysinfo
+
+  # Install Zabbix Agent 2
+  # NOTE: Set ZABBIX_SERVER_IP in template.env before running
+  - |
+    ZABBIX_SERVER="${ZABBIX_SERVER:-127.0.0.1}"
+    wget -q https://repo.zabbix.com/zabbix/7.0/ubuntu/pool/main/z/zabbix-release/zabbix-release_latest_7.0+ubuntu24.04_all.deb -O /tmp/zabbix-release.deb
+    dpkg -i /tmp/zabbix-release.deb
+    apt-get update -qq
+    apt-get install -y zabbix-agent2
+    sed -i "s/^Server=.*/Server=${ZABBIX_SERVER}/" /etc/zabbix/zabbix_agent2.conf
+    sed -i "s/^ServerActive=.*/ServerActive=${ZABBIX_SERVER}/" /etc/zabbix/zabbix_agent2.conf
+    systemctl enable zabbix-agent2
+    rm -f /tmp/zabbix-release.deb
+
+cleanup_commands:
+  # Reset cloud-init state so cloned VMs get a fresh run
+  - "cloud-init clean --logs --seed"
+  # Reset machine-id so each clone gets a unique ID
+  - "truncate -s 0 /etc/machine-id"
+  - "rm -f /var/lib/dbus/machine-id"
+  # Clear SSH host keys (regenerated on first boot of clone)
+  - "rm -f /etc/ssh/ssh_host_*"
+  # Clear bash history
+  - "truncate -s 0 /root/.bash_history"
+  - "truncate -s 0 /home/ubuntu/.bash_history"
+  # Remove temp files
+  - "apt-get clean"
+  - "rm -rf /tmp/* /var/tmp/*"

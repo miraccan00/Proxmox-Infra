@@ -1,0 +1,113 @@
+---
+# ── Deployment ────────────────────────────────────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-demo
+  namespace: default
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: nginx-demo
+  template:
+    metadata:
+      labels:
+        app: nginx-demo
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+---
+# ── Service ───────────────────────────────────────────────────────────────────
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx-demo
+  namespace: default
+spec:
+  selector:
+    app: nginx-demo
+  ports:
+    - port: 80
+      targetPort: 80
+---
+# ── Gateway ───────────────────────────────────────────────────────────────────
+# Cilium creates a LoadBalancer Service for this Gateway automatically.
+# After apply: kubectl get gateway cilium-gateway -o jsonpath='{.status.addresses}'
+# That IP goes into /etc/hosts as: <IP>  demo-app.dev.example_company_name.com
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: cilium-gateway
+  namespace: default
+spec:
+  gatewayClassName: cilium
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      hostname: "*.dev.example_company_name.com"
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https
+      port: 443
+      protocol: HTTPS
+      hostname: "*.dev.example_company_name.com"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: dev-example_company_name-com-tls
+      allowedRoutes:
+        namespaces:
+          from: All
+---
+# ── HTTPRoute: HTTP → HTTPS redirect ─────────────────────────────────────────
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: nginx-demo-redirect
+  namespace: default
+spec:
+  parentRefs:
+    - name: cilium-gateway
+      sectionName: http
+  hostnames:
+    - "demo-app.dev.example_company_name.com"
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301
+---
+# ── HTTPRoute: HTTPS traffic → nginx-demo service ────────────────────────────
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: nginx-demo
+  namespace: default
+spec:
+  parentRefs:
+    - name: cilium-gateway
+      sectionName: https
+  hostnames:
+    - "demo-app.dev.example_company_name.com"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: nginx-demo
+          port: 80

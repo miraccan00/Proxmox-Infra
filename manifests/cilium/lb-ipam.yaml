@@ -1,0 +1,29 @@
+---
+# Cilium LB-IPAM — assigns real IPs to LoadBalancer Services on bare metal.
+#
+# WHY: Without a cloud provider, LoadBalancer Services stay <pending>.
+# Cilium's built-in LB-IPAM assigns IPs from this pool and announces them
+# via L2 (ARP/NDP) so the network gateway can route to them.
+#
+# IP range: 10.90.208.200–210 — must be unused in VLAN 801 (10.90.208.0/24).
+# Adjust if the range conflicts with existing hosts.
+apiVersion: cilium.io/v2alpha1
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: default-pool
+spec:
+  blocks:
+    - cidr: 10.90.208.200/29   # .200–.207 (8 IPs, enough for multiple Gateways)
+---
+# L2 announcement — Cilium responds to ARP requests for pool IPs on vmbr0.
+# This makes the assigned IP reachable from the same L2 segment (VLAN 801).
+apiVersion: cilium.io/v2alpha1
+kind: CiliumL2AnnouncementPolicy
+metadata:
+  name: default-l2-policy
+spec:
+  loadBalancerIPs: true
+  interfaces:
+    - eth0
+  nodeSelector:
+    matchLabels: {}   # all nodes

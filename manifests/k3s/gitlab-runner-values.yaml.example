@@ -1,0 +1,27 @@
+# GitLab Runner Helm values — Kubernetes executor, 25 concurrent jobs
+# Copy to gitlab-runner-values.yaml and fill in gitlabUrl + runnerToken.
+# gitlab-runner-values.yaml is gitignored — never commit real credentials.
+
+gitlabUrl: "https://gitlab.your-company.com"
+runnerToken: ""   # glrt-xxxxxxxxxxxxxxxxxxxx  (Settings → CI/CD → Runners → New runner)
+
+concurrent: 25
+checkInterval: 3
+
+rbac:
+  create: true
+
+runners:
+  config: |
+    [[runners]]
+      [runners.kubernetes]
+        namespace = "gitlab-runner-jobs"
+        image = "ubuntu:22.04"
+        privileged = false
+        cpu_limit = "1"
+        memory_limit = "2Gi"
+        cpu_request = "250m"
+        memory_request = "256Mi"
+        service_cpu_limit = "200m"
+        service_memory_limit = "256Mi"
+        # For Docker-in-Docker jobs, set privileged = true and use dind service

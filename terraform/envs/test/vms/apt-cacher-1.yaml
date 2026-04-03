@@ -1,0 +1,11 @@
+name: apt-cacher-1
+ip: 10.90.208.100
+template_vm_id: 9002   # ubuntu-2404-docker
+
+cores: 2
+memory: 4096
+disk_size: 50
+extra_disk_size: 100   # /dev/sdb → mount as /var/cache/apt-cacher-ng
+
+tags: [docker, apt-cache]
+description: "APT-Cacher NG package cache server"

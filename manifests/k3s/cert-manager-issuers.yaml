@@ -1,0 +1,35 @@
+---
+# Step 1: Bootstrap self-signed issuer — only used to sign the internal CA below.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: selfsigned-bootstrap
+spec:
+  selfSigned: {}
+---
+# Step 2: Internal CA certificate — trust this once on each client machine.
+# Run scripts/copy-dev-ca-to-k3s.sh to replace this with the main cluster's CA
+# (same one already trusted on macOS — no new keychain import needed).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: internal-ca
+  namespace: cert-manager
+spec:
+  isCA: true
+  commonName: bly-gitlab-runner Internal CA
+  secretName: internal-ca-tls
+  issuerRef:
+    name: selfsigned-bootstrap
+    kind: ClusterIssuer
+  duration: 87600h    # 10 years
+  renewBefore: 720h
+---
+# Step 3: CA-backed ClusterIssuer — all services use this issuer.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: internal-ca
+spec:
+  ca:
+    secretName: internal-ca-tls

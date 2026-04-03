@@ -1,0 +1,10 @@
+name: k8s-master-2
+ip: 10.90.208.41
+template_vm_id: 9000   # ubuntu-2404-k8s
+
+cores: 2
+memory: 4096
+disk_size: 30
+
+tags: [kubernetes, control-plane]
+description: "Kubernetes control plane node 2"

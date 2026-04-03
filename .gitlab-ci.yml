@@ -1,0 +1,111 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# Proxmox Golden Image Builder — GitLab CI
+#
+# Builds Ubuntu 24.04 templates on Proxmox VE via the REST API.
+# Each profile runs as a separate job so they can run in parallel and be
+# retried/triggered independently.
+#
+# Required CI/CD variables (Settings → CI/CD → Variables):
+#   PROXMOX_HOST             10.90.208.101
+#   PROXMOX_PORT             8006
+#   PROXMOX_NODE             pve01
+#   PROXMOX_TOKEN_ID         mirac.yilmaz@pam!vm          (masked)
+#   PROXMOX_TOKEN_SECRET     <token secret>               (masked)
+#   BUILD_SSH_PRIVATE_KEY    <contents of ~/.ssh/id_ed25519>  (masked, file)
+#
+# Optional (have sensible defaults):
+#   STORAGE_POOL             DS1-3PAR
+#   BRIDGE                   vmbr0
+#   VLAN_TAG                 801
+#   GATEWAY                  10.90.208.1
+#   NAMESERVER               10.90.192.16
+#   DISK_SIZE                20G
+#   CLOUD_IMAGE_URL          https://cloud-images.ubuntu.com/...
+#   CLOUD_IMAGE_FILENAME     noble-server-cloudimg-amd64.img
+#
+# Runner requirement: must have network access to Proxmox API (port 8006)
+# and to the build VMs on VLAN 801 (10.90.208.5, .6, .7) via SSH.
+# ──────────────────────────────────────────────────────────────────────────────
+
+stages:
+  - build-templates
+
+# ── Shared setup ──────────────────────────────────────────────────────────────
+.template-build:
+  stage: build-templates
+  image: python:3.11-slim
+  before_script:
+    - pip install pyyaml -q
+    # Write template.env from CI variables — file is gitignored, never committed
+    - |
+      cat > scripts/template.env << EOF
+      PROXMOX_HOST="${PROXMOX_HOST}"
+      PROXMOX_PORT="${PROXMOX_PORT:-8006}"
+      PROXMOX_NODE="${PROXMOX_NODE}"
+      PROXMOX_TOKEN_ID="${PROXMOX_TOKEN_ID}"
+      PROXMOX_TOKEN_SECRET="${PROXMOX_TOKEN_SECRET}"
+      STORAGE_POOL="${STORAGE_POOL:-DS1-3PAR}"
+      BRIDGE="${BRIDGE:-vmbr0}"
+      VLAN_TAG="${VLAN_TAG:-801}"
+      GATEWAY="${GATEWAY:-10.90.208.1}"
+      NAMESERVER="${NAMESERVER:-10.90.192.16}"
+      CI_USER="ubuntu"
+      CI_SSH_KEY_FILE="/tmp/build_ssh_key"
+      CLOUD_IMAGE_URL="${CLOUD_IMAGE_URL:-https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img}"
+      CLOUD_IMAGE_FILENAME="${CLOUD_IMAGE_FILENAME:-noble-server-cloudimg-amd64.img}"
+      DISK_SIZE="${DISK_SIZE:-20G}"
+      EOF
+    # Write SSH private key (stored as a masked CI variable)
+    - echo "${BUILD_SSH_PRIVATE_KEY}" > /tmp/build_ssh_key
+    - chmod 600 /tmp/build_ssh_key
+    # Generate the matching public key (needed by build script to inject into cloud-init)
+    - apt-get update -qq && apt-get install -y openssh-client -qq
+    - ssh-keygen -y -f /tmp/build_ssh_key > /tmp/build_ssh_key.pub
+  # Jobs are manual by default — push to main auto-triggers only when relevant files change.
+  # Use "Run pipeline" in GitLab UI to trigger manually with full control.
+  when: manual
+  timeout: 60 minutes
+
+# ── Kubernetes template (VM 9000) ─────────────────────────────────────────────
+build:kubernetes:
+  extends: .template-build
+  script:
+    - cd scripts && python3 build_golden_image.py --profile kubernetes
+  rules:
+    # Auto-trigger on main when relevant files change
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - scripts/profiles/kubernetes.yaml
+        - scripts/profiles/common.yaml
+        - scripts/build_golden_image.py
+      when: on_success
+    # Always available as manual trigger
+    - when: manual
+
+# ── Generic server template (VM 9001) ─────────────────────────────────────────
+build:generic:
+  extends: .template-build
+  script:
+    - cd scripts && python3 build_golden_image.py --profile generic
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - scripts/profiles/generic.yaml
+        - scripts/profiles/common.yaml
+        - scripts/build_golden_image.py
+      when: on_success
+    - when: manual
+
+# ── Docker CE template (VM 9002) ──────────────────────────────────────────────
+build:docker:
+  extends: .template-build
+  script:
+    - cd scripts && python3 build_golden_image.py --profile docker
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - scripts/profiles/docker.yaml
+        - scripts/profiles/common.yaml
+        - scripts/build_golden_image.py
+      when: on_success
+    - when: manual

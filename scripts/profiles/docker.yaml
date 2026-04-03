@@ -1,0 +1,103 @@
+# ──────────────────────────────────────────────
+# DOCKER VM GOLDEN IMAGE PROFILE
+# Extends common layer. Used for VMs that run
+# Docker workloads (containers, compose stacks).
+# ──────────────────────────────────────────────
+
+name: "docker"
+description: "Docker CE + Compose v2 golden image for container workloads"
+template_name: "ubuntu-2404-docker"
+vm_id: 9002
+build_ip: "10.90.208.7"    # Temporary IP used during build, released after
+
+packages:
+  - sysstat
+  - iotop
+  - iftop
+  - lsof
+  - strace
+  - zip
+  - python3-venv
+  - python3-dev
+  - build-essential
+
+commands:
+  # ── Install Docker CE from official repo ──
+  - |
+    install -m 0755 -d /etc/apt/keyrings
+    curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+    chmod a+r /etc/apt/keyrings/docker.asc
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] \
+      https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
+      > /etc/apt/sources.list.d/docker.list
+    apt-get update -qq
+    DEBIAN_FRONTEND=noninteractive apt-get install -y \
+      docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+
+  # ── Docker daemon configuration ──
+  - |
+    mkdir -p /etc/docker
+    cat > /etc/docker/daemon.json << 'EOF'
+    {
+      "log-driver": "json-file",
+      "log-opts": {
+        "max-size": "100m",
+        "max-file": "3"
+      },
+      "storage-driver": "overlay2",
+      "live-restore": true,
+      "default-ulimits": {
+        "nofile": {
+          "Name": "nofile",
+          "Hard": 65536,
+          "Soft": 65536
+        }
+      }
+    }
+    EOF
+
+  # ── Enable Docker service ──
+  - "systemctl enable docker"
+  - "systemctl enable containerd"
+
+  # ── Add ubuntu user to docker group ──
+  - "usermod -aG docker ubuntu"
+
+  # ── Kernel modules for container networking ──
+  - |
+    cat > /etc/modules-load.d/docker.conf << 'EOF'
+    overlay
+    br_netfilter
+    EOF
+  - "modprobe overlay || true"
+  - "modprobe br_netfilter || true"
+
+  # ── Kernel parameters for container networking ──
+  - |
+    cat > /etc/sysctl.d/99-docker.conf << 'EOF'
+    net.ipv4.ip_forward = 1
+    net.bridge.bridge-nf-call-iptables = 1
+    net.bridge.bridge-nf-call-ip6tables = 1
+    net.core.somaxconn = 65535
+    fs.file-max = 2097152
+    EOF
+  - "sysctl --system"
+
+  # ── Increase file descriptor limits ──
+  - |
+    cat >> /etc/security/limits.conf << 'EOF'
+    * soft nofile 65536
+    * hard nofile 65536
+    EOF
+
+  # ── Enable automatic security updates ──
+  - |
+    cat > /etc/apt/apt.conf.d/50unattended-upgrades << 'EOF'
+    Unattended-Upgrade::Allowed-Origins {
+      "${distro_id}:${distro_codename}-security";
+    };
+    Unattended-Upgrade::AutoFixInterruptedDpkg "true";
+    Unattended-Upgrade::MinimalSteps "true";
+    Unattended-Upgrade::Remove-Unused-Dependencies "true";
+    EOF
+  - "systemctl enable unattended-upgrades"

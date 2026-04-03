@@ -1,0 +1,27 @@
+## GitLab CE — Omnibus Configuration
+## Managed by Ansible — do not edit manually
+
+external_url 'https://{{ gitlab_domain }}'
+
+# ── SSL ───────────────────────────────────────────────────────────────────────
+nginx['ssl_certificate']     = "{{ gitlab_cert_dir }}/{{ gitlab_domain }}.crt"
+nginx['ssl_certificate_key'] = "{{ gitlab_cert_dir }}/{{ gitlab_domain }}.key"
+
+# HTTP → HTTPS redirect
+nginx['redirect_http_to_https'] = true
+
+# ── Performance ───────────────────────────────────────────────────────────────
+# Puma workers (adjust to available cores)
+puma['worker_processes'] = 2
+
+# Sidekiq concurrency
+sidekiq['concurrency'] = 10
+
+# ── Monitoring (Prometheus) ───────────────────────────────────────────────────
+prometheus_monitoring['enable'] = true
+
+# ── Email (opsiyonel, doldurulacak) ──────────────────────────────────────────
+# gitlab_rails['smtp_enable'] = true
+# gitlab_rails['smtp_address'] = "smtp.example.com"
+# gitlab_rails['smtp_port'] = 587
+# gitlab_rails['gitlab_email_from'] = 'gitlab@dev.example_company_name.com'

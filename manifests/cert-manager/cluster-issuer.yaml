@@ -1,0 +1,35 @@
+---
+# Step 1: Bootstrap self-signed issuer — only used to sign the internal CA cert below.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: selfsigned-bootstrap
+spec:
+  selfSigned: {}
+---
+# Step 2: Internal CA certificate — this is the cert you trust once on each machine.
+# Leaf certs (dev-example_company_name-cert.yaml) are signed by this CA.
+# When leaf certs auto-renew, you do NOT need to re-trust on client machines.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: internal-ca
+  namespace: cert-manager
+spec:
+  isCA: true
+  commonName: dev.example_company_name.com Internal CA
+  secretName: internal-ca-tls
+  issuerRef:
+    name: selfsigned-bootstrap
+    kind: ClusterIssuer
+  duration: 87600h    # 10 years
+  renewBefore: 720h
+---
+# Step 3: CA-backed ClusterIssuer — all services use this issuer.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: internal-ca
+spec:
+  ca:
+    secretName: internal-ca-tls

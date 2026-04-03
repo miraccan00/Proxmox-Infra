@@ -1,0 +1,39 @@
+---
+# Scan SSH host keys for all VMs and add them to ~/.ssh/known_hosts.
+# Run this after VMs are provisioned (terraform apply) to avoid
+# "Are you sure you want to continue connecting?" prompts.
+#
+# Runs entirely on localhost — no SSH into VMs needed for this step.
+#
+# Usage:
+#   ansible-playbook -i dynamic_inventory.json playbooks/ssh-keyscan.yml
+#
+# Or via Makefile:
+#   make ssh-keyscan
+
+- name: Scan SSH host keys — update local known_hosts
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  tasks:
+    - name: Ensure ~/.ssh directory exists
+      ansible.builtin.file:
+        path: "{{ lookup('env', 'HOME') }}/.ssh"
+        state: directory
+        mode: "0700"
+
+    - name: Scan and add host key for each VM
+      ansible.builtin.shell: |
+        ssh-keyscan -T 5 {{ hostvars[item]['ansible_host'] }} >> ~/.ssh/known_hosts 2>/dev/null
+      loop: "{{ groups['all'] }}"
+      changed_when: false
+
+    - name: Deduplicate known_hosts
+      ansible.builtin.shell: |
+        sort -u -o ~/.ssh/known_hosts ~/.ssh/known_hosts
+      changed_when: false
+
+    - name: Done
+      ansible.builtin.debug:
+        msg: "SSH host keys added for: {{ groups['all'] | map('extract', hostvars, 'ansible_host') | list }}"

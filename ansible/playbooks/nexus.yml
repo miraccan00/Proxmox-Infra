@@ -1,0 +1,245 @@
+---
+# Nexus Repository Manager — Docker Compose + nginx SSL reverse proxy
+#
+# Ön koşullar:
+#   - kubectl yerel makinede yapılandırılmış (cert çekmek için)
+#   - dev-example_company_name-com-tls Secret k8s default namespace'inde mevcut
+#
+# Kullanım:
+#   ansible-playbook -i ../inventory/hosts.yml playbooks/nexus.yml
+
+- name: Deploy Nexus Repository Manager
+  hosts: nexus-1
+  become: true
+
+  vars:
+    nexus_domain: nexus.dev.example_company_name.com
+    nexus_port: 8081
+    nexus_data_dir: /opt/nexus-data
+    nexus_compose_dir: /opt/nexus
+    nexus_ssl_dir: /etc/nginx/ssl/nexus
+    k8s_tls_secret: dev-example_company_name-com-tls
+    k8s_tls_namespace: default
+
+  pre_tasks:
+    - name: Extract TLS cert from Kubernetes secret
+      ansible.builtin.command:
+        cmd: kubectl get secret {{ k8s_tls_secret }} -n {{ k8s_tls_namespace }} -o jsonpath='{.data.tls\.crt}'
+      delegate_to: localhost
+      become: false
+      register: tls_crt_b64
+      changed_when: false
+
+    - name: Extract TLS key from Kubernetes secret
+      ansible.builtin.command:
+        cmd: kubectl get secret {{ k8s_tls_secret }} -n {{ k8s_tls_namespace }} -o jsonpath='{.data.tls\.key}'
+      delegate_to: localhost
+      become: false
+      register: tls_key_b64
+      changed_when: false
+
+    - name: Extract CA cert from Kubernetes secret
+      ansible.builtin.command:
+        cmd: kubectl get secret internal-ca-tls -n cert-manager -o jsonpath='{.data.tls\.crt}'
+      delegate_to: localhost
+      become: false
+      register: ca_crt_b64
+      changed_when: false
+
+  tasks:
+    # ── Docker CE ─────────────────────────────────────────────────────────────
+    - name: Install Docker dependencies
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - gnupg
+        state: present
+        update_cache: true
+
+    - name: Add Docker GPG key
+      ansible.builtin.shell:
+        cmd: |
+          install -m 0755 -d /etc/apt/keyrings
+          curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+          chmod a+r /etc/apt/keyrings/docker.asc
+        creates: /etc/apt/keyrings/docker.asc
+
+    - name: Add Docker apt repository
+      ansible.builtin.shell:
+        cmd: |
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] \
+          https://download.docker.com/linux/ubuntu \
+          $(. /etc/os-release && echo "$VERSION_CODENAME") stable" \
+          > /etc/apt/sources.list.d/docker.list
+        creates: /etc/apt/sources.list.d/docker.list
+
+    - name: Install Docker CE
+      ansible.builtin.apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-compose-plugin
+        state: present
+        update_cache: true
+
+    - name: Enable and start Docker
+      ansible.builtin.systemd:
+        name: docker
+        enabled: true
+        state: started
+
+    # ── Nexus data dizini ─────────────────────────────────────────────────────
+    - name: Create Nexus data directory
+      ansible.builtin.file:
+        path: "{{ nexus_data_dir }}"
+        state: directory
+        owner: "200"   # sonatype/nexus3 image içindeki nexus UID
+        group: "200"
+        mode: "0755"
+
+    # ── Docker Compose ────────────────────────────────────────────────────────
+    - name: Create Nexus compose directory
+      ansible.builtin.file:
+        path: "{{ nexus_compose_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Write docker-compose.yml
+      ansible.builtin.copy:
+        dest: "{{ nexus_compose_dir }}/docker-compose.yml"
+        mode: "0644"
+        content: |
+          services:
+            nexus:
+              image: sonatype/nexus3:latest
+              container_name: nexus
+              restart: unless-stopped
+              ports:
+                - "127.0.0.1:{{ nexus_port }}:8081"
+              volumes:
+                - {{ nexus_data_dir }}:/nexus-data
+              environment:
+                INSTALL4J_ADD_VM_PARAMS: "-Xms1g -Xmx2g -XX:MaxDirectMemorySize=2g"
+      notify: Restart Nexus
+
+    - name: Start Nexus via Docker Compose
+      ansible.builtin.command:
+        cmd: docker compose up -d
+        chdir: "{{ nexus_compose_dir }}"
+      register: compose_up
+      changed_when: "'Started' in compose_up.stdout or 'Created' in compose_up.stdout"
+
+    # ── SSL sertifikası ───────────────────────────────────────────────────────
+    - name: Install nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+
+    - name: Create nginx SSL directory
+      ansible.builtin.file:
+        path: "{{ nexus_ssl_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Copy TLS certificate
+      ansible.builtin.copy:
+        content: "{{ tls_crt_b64.stdout | b64decode }}"
+        dest: "{{ nexus_ssl_dir }}/tls.crt"
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload nginx
+
+    - name: Copy TLS key
+      ansible.builtin.copy:
+        content: "{{ tls_key_b64.stdout | b64decode }}"
+        dest: "{{ nexus_ssl_dir }}/tls.key"
+        owner: root
+        group: root
+        mode: "0600"
+      notify: Reload nginx
+
+    - name: Add internal CA to system trust store
+      ansible.builtin.copy:
+        content: "{{ ca_crt_b64.stdout | b64decode }}"
+        dest: /usr/local/share/ca-certificates/dev-example_company_name-internal-ca.crt
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Update CA certificates
+
+    - name: Configure nginx for Nexus
+      ansible.builtin.copy:
+        dest: /etc/nginx/sites-available/nexus
+        mode: "0644"
+        content: |
+          server {
+              listen 80;
+              server_name {{ nexus_domain }};
+              return 301 https://$host$request_uri;
+          }
+
+          server {
+              listen 443 ssl;
+              server_name {{ nexus_domain }};
+
+              ssl_certificate     {{ nexus_ssl_dir }}/tls.crt;
+              ssl_certificate_key {{ nexus_ssl_dir }}/tls.key;
+              ssl_protocols       TLSv1.2 TLSv1.3;
+              ssl_ciphers         HIGH:!aNULL:!MD5;
+
+              # Docker registry — büyük image upload'lar için
+              client_max_body_size 2G;
+              proxy_read_timeout   300s;
+              proxy_send_timeout   300s;
+
+              location / {
+                  proxy_pass         http://127.0.0.1:{{ nexus_port }};
+                  proxy_set_header   Host              $host;
+                  proxy_set_header   X-Real-IP         $remote_addr;
+                  proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+                  proxy_set_header   X-Forwarded-Proto https;
+              }
+          }
+      notify: Reload nginx
+
+    - name: Enable nexus nginx site
+      ansible.builtin.file:
+        src: /etc/nginx/sites-available/nexus
+        dest: /etc/nginx/sites-enabled/nexus
+        state: link
+      notify: Reload nginx
+
+    - name: Remove default nginx site
+      ansible.builtin.file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      notify: Reload nginx
+
+    - name: Enable and start nginx
+      ansible.builtin.systemd:
+        name: nginx
+        enabled: true
+        state: started
+
+  handlers:
+    - name: Update CA certificates
+      ansible.builtin.command: update-ca-certificates
+      changed_when: true
+
+    - name: Restart Nexus
+      ansible.builtin.command:
+        cmd: docker compose restart
+        chdir: "{{ nexus_compose_dir }}"
+      changed_when: true
+
+    - name: Reload nginx
+      ansible.builtin.systemd:
+        name: nginx
+        state: reloaded

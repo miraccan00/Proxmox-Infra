@@ -1,0 +1,19 @@
+---
+# Traefik dashboard accessible at https://10.90.208.130/dashboard/
+# TLS terminates with the cert-manager issued certificate (IP SAN: 10.90.208.130).
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: traefik-dashboard
+  namespace: kube-system
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: PathPrefix(`/dashboard`) || PathPrefix(`/api`)
+      kind: Rule
+      services:
+        - name: api@internal
+          kind: TraefikService
+  tls:
+    secretName: traefik-dashboard-tls

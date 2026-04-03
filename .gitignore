@@ -9,15 +9,26 @@
 # Packer
 packer_cache/
 *.box
+packer/downloaded_iso_path/
+packer/variables.pkrvars.hcl
 
 # Ansible / Kubespray
 *.retry
 kubespray/venv/
+kubespray/inventory.ini
+kubespray/inventory_prod.ini
 
 # SSH keys
 *.pem
 id_rsa*
 id_ed25519*
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
 
 # OS
 .DS_Store
@@ -30,3 +41,9 @@ Thumbs.db
 # Secrets
 secrets/
 *.key
+variables.pkrvars.hcl
+template.env
+.env
+
+# K3s GitLab runner credentials (copy from .example, never commit)
+manifests/k3s/gitlab-runner-values.yaml

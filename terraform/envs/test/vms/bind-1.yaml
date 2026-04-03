@@ -1,0 +1,11 @@
+name: bind-1
+ip: 10.90.208.16
+template_vm_id: 9001   # ubuntu-2404-generic
+node: pve02
+
+cores: 1
+memory: 1024
+disk_size: 20
+
+tags: [dns, infrastructure]
+description: "Primary BIND DNS server"

@@ -1,0 +1,11 @@
+name: nexus-1
+ip: 10.90.208.172
+template_vm_id: 9001   # ubuntu-2404-generic
+node: pve03
+
+cores: 2
+memory: 4096
+disk_size: 50
+
+tags: [nexus, application]
+description: "Nexus Repository Manager"

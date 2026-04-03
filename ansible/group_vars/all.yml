@@ -1,0 +1,7 @@
+---
+# Default SSH settings for all Ansible operations against VMs.
+# These apply when using dynamic_inventory.json or inventory/hosts.yml.
+
+ansible_user: ubuntu
+ansible_ssh_private_key_file: ~/.ssh/id_ed25519
+ansible_ssh_common_args: "-o StrictHostKeyChecking=no"

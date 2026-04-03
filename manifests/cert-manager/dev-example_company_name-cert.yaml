@@ -1,0 +1,18 @@
+---
+# TLS certificate for dev.example_company_name.com — issued by selfsigned ClusterIssuer.
+# Secret "dev-example_company_name-com-tls" is referenced by Gateway/HTTPRoute for TLS termination.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: dev-example_company_name-com
+  namespace: default
+spec:
+  secretName: dev-example_company_name-com-tls
+  issuerRef:
+    name: internal-ca
+    kind: ClusterIssuer
+  dnsNames:
+    - dev.example_company_name.com
+    - "*.dev.example_company_name.com"
+  duration: 8760h     # 1 year
+  renewBefore: 720h   # renew 30 days before expiry

@@ -3,6 +3,9 @@
 # ──────────────────────────────────────────────
 
 # Cilium-specific configuration
+# Gateway API — replaces Ingress, standard Kubernetes routing API
+cilium_gateway_api_enabled: true
+
 cilium_enable_hubble: true
 cilium_hubble_install: true
 cilium_hubble_metrics_enabled:
@@ -14,13 +17,20 @@ cilium_hubble_metrics_enabled:
   - icmp
 
 # Kube-proxy replacement (Cilium handles routing)
-cilium_kube_proxy_replacement: strict
+cilium_kube_proxy_replacement: "true"
 
 # Enable BPF masquerade
 cilium_enable_bpf_masquerade: true
 
-# Helm deployment for Cilium
-cilium_install_method: helm
+# L2 announcements — enables ARP responses for LoadBalancer IPs on bare metal.
+# Required for CiliumL2AnnouncementPolicy to work (applied via make cilium-post-install).
+# Without this, LoadBalancer Services stay unreachable even after IP is assigned.
+cilium_config_extra_attrs:
+  enable-l2-announcements: "true"
+
+# Cilium install method: kubespray default (manifest-based, not helm)
+# helm method requires Tiller/additional setup and is not standard in kubespray
+# cilium_install_method: helm  ← intentionally disabled
 
 # Container runtime settings
 container_manager: containerd
@@ -30,7 +40,8 @@ containerd_registries_mirrors:
       - host: https://registry-1.docker.io
         capabilities: ["pull", "resolve"]
 
-# Kubeconfig
+# Kubeconfig — copy kubeconfig + kubectl binary to ansible-master after install
+# Artifacts dir must exist: ~/kubespray/inventory/mycluster/artifacts/
 kubeconfig_localhost: true
 kubectl_localhost: true
 
@@ -38,6 +49,8 @@ kubectl_localhost: true
 kube_feature_gates:
   - "GracefulNodeShutdown=true"
 
-# Resource reservations for system
+# Resource reservations — cgroup slices required when kube_reserved/system_reserved are true
 kube_reserved: true
+kube_reserved_cgroups_for_service_slice: kube.slice
 system_reserved: true
+system_reserved_cgroups_for_service_slice: system.slice

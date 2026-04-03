@@ -1,0 +1,58 @@
+---
+# Grant cilium-operator the RBAC permissions it needs to manage Gateway API resources.
+#
+# WHY: Kubespray installs Cilium but does not configure Gateway API RBAC when
+# cilium_gateway_api_enabled=true. Two gaps exist:
+#   1. cilium-operator cannot update GatewayClass status → stays Accepted: Unknown
+#   2. cilium-operator lacks create/list/delete on Services → Gateway stays False
+#      (operator creates a LoadBalancer Service per Gateway, but only has "get")
+#   3. CiliumEnvoyConfig CRD is missing from Kubespray install → must be applied
+#      separately: see cilium-post-install make target.
+#
+# Apply after: make kubeconfig && make tf-test-apply (cert-manager) && make cilium-post-install
+# Re-apply safe: kubectl apply is idempotent.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cilium-operator-gateway-api
+rules:
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources:
+      - gatewayclasses
+      - gateways
+      - httproutes
+      - grpcroutes
+      - tlsroutes
+      - referencegrants
+      - gatewayclasses/status
+      - gateways/status
+      - httproutes/status
+      - grpcroutes/status
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["cilium.io"]
+    resources: ["ciliumgatewayclassconfigs", "ciliumenvoyconfigs"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # Gateway API creates a LoadBalancer Service per Gateway.
+  # Kubespray's cilium-operator ClusterRole only grants "get" on services.
+  - apiGroups: [""]
+    resources: ["services", "endpoints"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["services/status"]
+    verbs: ["get", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cilium-operator-gateway-api
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cilium-operator-gateway-api
+subjects:
+  - kind: ServiceAccount
+    name: cilium-operator
+    namespace: kube-system

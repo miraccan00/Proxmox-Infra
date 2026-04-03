@@ -1,0 +1,61 @@
+# ──────────────────────────────────────────────
+# KUBERNETES GOLDEN IMAGE PROFILE
+# Extends common layer. Used for k8s-master
+# and k8s-worker nodes deployed by Terraform.
+# ──────────────────────────────────────────────
+
+name: "kubernetes"
+description: "Kubernetes node golden image (control-plane + worker)"
+template_name: "ubuntu-2404-k8s"
+vm_id: 9000          # Terraform template_vm_id must match this
+build_ip: "10.90.208.5"    # Temporary IP used during build, released after
+
+packages:
+  - sysstat
+  - iotop
+  - iftop
+
+commands:
+  # ── Kernel modules required by Kubernetes / Calico ──
+  - |
+    cat > /etc/modules-load.d/k8s.conf << 'EOF'
+    overlay
+    br_netfilter
+    ip_vs
+    ip_vs_rr
+    ip_vs_wrr
+    ip_vs_sh
+    nf_conntrack
+    EOF
+
+  # Apply modules immediately (available after reboot on clone)
+  - "modprobe overlay || true"
+  - "modprobe br_netfilter || true"
+
+  # ── Kernel parameters ──
+  - |
+    cat > /etc/sysctl.d/k8s.conf << 'EOF'
+    net.bridge.bridge-nf-call-iptables  = 1
+    net.bridge.bridge-nf-call-ip6tables = 1
+    net.ipv4.ip_forward                 = 1
+    EOF
+  - "sysctl --system"
+
+  # ── Disable swap permanently ──
+  - "swapoff -a"
+  - "sed -i '/ swap / s/^\\(.*\\)$/#\\1/g' /etc/fstab"
+
+  # ── CNI directories — pre-create with correct permissions ──
+  # Cilium init container copies cilium-mount binary here.
+  # If the dir doesn't exist with root:root 755, the cp fails.
+  - "mkdir -p /opt/cni/bin && chmod 755 /opt/cni/bin"
+  - "mkdir -p /etc/cni/net.d && chmod 755 /etc/cni/net.d"
+
+  # ── Ubuntu 24.04 AppArmor: allow unprivileged user namespaces ──
+  # Ubuntu 24.04 ships with apparmor_restrict_unprivileged_userns=1 by default.
+  # This blocks Cilium's BPF programs even in privileged containers.
+  - |
+    cat >> /etc/sysctl.d/k8s.conf << 'EOF'
+    kernel.apparmor_restrict_unprivileged_userns = 0
+    EOF
+  - "sysctl --system"

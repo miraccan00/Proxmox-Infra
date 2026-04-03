@@ -1,0 +1,38 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ssh ubuntu@10.90.208.30 \"grep -A5 ''kubelet_checksums'' ~/kubespray/roles/kubespray_defaults/defaults/main/main.yml | head -20\")",
+      "Bash(ssh ubuntu@10.90.208.30 \"grep -r ''kubelet_checksums'' ~/kubespray/roles/download/defaults/ 2>/dev/null | head -5\")",
+      "Bash(ssh ubuntu@10.90.208.30 \"grep -r ''kubelet_checksums'' ~/kubespray/ --include=''*.yml'' -l 2>/dev/null\")",
+      "Bash(ssh ubuntu@10.90.208.30 \"grep -A3 ''kubelet_checksums:'' ~/kubespray/roles/kubespray_defaults/vars/main/checksums.yml | head -30\")",
+      "Bash(ssh ubuntu@10.90.208.30 \"grep -E ''^\\\\s+[0-9]+\\\\.[0-9]+\\\\.[0-9]+:'' ~/kubespray/roles/kubespray_defaults/vars/main/checksums.yml | grep -v arm64 | grep -v aarch | head -20\")",
+      "Bash(ssh ubuntu@10.90.208.30 \"cat ~/kubespray/inventory/mycluster/group_vars/all/all.yml | grep kube_version\")",
+      "Bash(ssh ubuntu@10.90.208.30 \"cat ~/kubespray/roles/validate_inventory/tasks/main.yml | grep -A 10 ''unsupported version''\")",
+      "Bash(ssh ubuntu@10.90.208.30 \"source ~/kubespray/.venv/bin/activate && ansible -i inventory/mycluster/inventory.ini k8s-master-1 -m debug -a ''var=kube_version_min_required'' -b 2>/dev/null | head -20\")",
+      "Bash(ssh ubuntu@10.90.208.30 \"source ~/kubespray/.venv/bin/activate && ansible -i inventory/mycluster/inventory.ini k8s-master-1 -m debug -a ''var=kube_version_min_required'' 2>&1 | tail -20\")",
+      "Bash(ssh ubuntu@10.90.208.30 \"cd ~/kubespray && source .venv/bin/activate && ansible -i inventory/mycluster/inventory.ini k8s-master-1 -m debug -a ''var=kube_version_min_required'' 2>&1 | tail -20\")",
+      "Bash(ssh ubuntu@10.90.208.30 \"cd ~/kubespray && source .venv/bin/activate && ansible -i inventory/mycluster/inventory.ini k8s-master-1 -m debug -a ''var=kube_version'' 2>&1 | tail -10\")",
+      "Bash(ssh ubuntu@10.90.208.30 \"head -50 ~/kubespray/cluster.yml\")",
+      "Bash(ssh ubuntu@10.90.208.30 \"head -60 ~/kubespray/playbooks/cluster.yml\")",
+      "Bash(ssh ubuntu@10.90.208.30 \"cat ~/kubespray/playbooks/boilerplate.yml\")",
+      "Bash(ssh ubuntu@10.90.208.30 \"ls ~/kubespray/roles/validate_inventory/ && cat ~/kubespray/roles/validate_inventory/defaults/main.yml 2>/dev/null || echo ''no defaults'' && ls ~/kubespray/roles/validate_inventory/vars/ 2>/dev/null || echo ''no vars''\")",
+      "Bash(ssh ubuntu@10.90.208.30 \"cd ~/kubespray && source .venv/bin/activate && ansible -i inventory/mycluster/inventory.ini k8s-master-1 -m debug -a \"\"msg={{ ''v1.34.3'' is version\\(''1.32.0'', ''>=''\\) }}\"\" 2>&1 | tail -10\")",
+      "Bash(ssh ubuntu@10.90.208.30 \"cd ~/kubespray && source .venv/bin/activate && ansible -i inventory/mycluster/inventory.ini k8s-master-1 -m debug -a \"\"msg={{ ''1.34.3'' is version\\(''1.32.0'', ''>=''\\) }}\"\" 2>&1 | tail -10\")",
+      "Bash(sed -i '' 's/kube_version: v1\\\\.34\\\\.3/kube_version: 1.34.3/g' /Users/mirac.yilmaz/Desktop/mirac/gitlab/Proxmox-Infra/docs/deployment-wiki.md)",
+      "Bash(sed -i '' 's/Kubernetes v1\\\\.34\\\\.3/Kubernetes 1.34.3/g' /Users/mirac.yilmaz/Desktop/mirac/gitlab/Proxmox-Infra/docs/deployment-wiki.md)",
+      "Bash(sed -i '' 's/v1\\\\.34\\\\.3/1.34.3/g' /Users/mirac.yilmaz/Desktop/mirac/gitlab/Proxmox-Infra/docs/deployment-wiki.md /Users/mirac.yilmaz/Desktop/mirac/gitlab/Proxmox-Infra/README.md /Users/mirac.yilmaz/Desktop/mirac/gitlab/Proxmox-Infra/CLAUDE.md)",
+      "Bash(ssh ubuntu@10.90.208.30 \"cat ~/kubespray/inventory/mycluster/group_vars/k8s_cluster/k8s-cluster.yml\")",
+      "Bash(kubectl -n kube-system get ds cilium -o yaml)",
+      "Bash(kubectl -n kube-system exec ds/cilium -- cilium-dbg service list)",
+      "Bash(kubectl -n kube-system logs ds/cilium --tail=50)",
+      "Bash(kubectl -n kube-system exec ds/cilium -- cilium-dbg envoy resources)",
+      "Bash(kubectl -n kube-system exec ds/cilium -- cilium-dbg bpf proxy list)",
+      "Bash(kubectl describe:*)",
+      "Bash(kubectl -n kube-system logs ds/cilium --tail=200)",
+      "Bash(kubectl -n kube-system get configmap cilium-config -o jsonpath='{.data.external-envoy-proxy}')",
+      "Bash(kubectl -n kube-system get configmap cilium-config -o jsonpath='{.data.enable-envoy-config}')",
+      "Bash(kubectl -n kube-system get configmap cilium-config -o jsonpath='{.data.enable-l2-announcements}')",
+      "Bash(kubectl -n kube-system exec ds/cilium -- cilium-dbg envoy admin clusters)"
+    ]
+  }
+}

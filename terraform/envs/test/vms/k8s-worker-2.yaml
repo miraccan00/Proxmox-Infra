@@ -1,0 +1,10 @@
+name: k8s-worker-2
+ip: 10.90.208.71
+template_vm_id: 9000   # ubuntu-2404-k8s
+
+cores: 4
+memory: 8192
+disk_size: 50
+
+tags: [kubernetes, worker]
+description: "Kubernetes worker node 2"

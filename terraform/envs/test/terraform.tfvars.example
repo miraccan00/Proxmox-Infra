@@ -1,0 +1,28 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# Terraform Variables — Test Environment
+# Copy this file to terraform.tfvars and fill in your values.
+# terraform.tfvars is gitignored — never commit it.
+# ──────────────────────────────────────────────────────────────────────────────
+
+# Proxmox API connection
+proxmox_api_url          = "https://10.90.208.101:8006/api2/json"
+proxmox_api_token_id     = "mirac.yilmaz@pam!packer-token"
+proxmox_api_token_secret = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+proxmox_node             = "pve01"
+
+# Network
+bridge     = "vmbr0"
+vlan_tag   = 801
+gateway    = "10.90.208.1"
+nameserver = "1.1.1.1 8.8.8.8"
+
+# Storage
+storage_pool = "DS1-3PAR"
+
+# Cloud-init user
+ci_user        = "ubuntu"
+ssh_public_key = "ssh-ed25519 AAAA... mirac.yilmaz@example_company_name.com"
+
+# SSH private key path on your local machine
+# This key is copied to ansible-master so it can SSH into k8s nodes
+local_private_key_path = "~/.ssh/id_ed25519"

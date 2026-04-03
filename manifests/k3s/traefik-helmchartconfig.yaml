@@ -1,0 +1,26 @@
+# K3s HelmChartConfig — enables Traefik dashboard, forces HTTPS
+# Placed at /var/lib/rancher/k3s/server/manifests/traefik-config.yaml by Terraform.
+# K3s's embedded Helm controller reconciles this automatically.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    api:
+      dashboard: true
+      insecure: false   # dashboard only via IngressRoute with TLS
+    ingressRoute:
+      dashboard:
+        enabled: false  # we create our own IngressRoute
+    ports:
+      web:
+        redirectTo:
+          port: websecure   # HTTP → HTTPS redirect
+      websecure:
+        tls:
+          enabled: true
+    logs:
+      general:
+        level: INFO

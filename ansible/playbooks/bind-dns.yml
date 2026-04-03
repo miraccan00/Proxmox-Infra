@@ -1,0 +1,180 @@
+---
+# BIND DNS Playbook — Primary/Secondary setup for dev.example_company_name.com
+#
+# Usage:
+#   ansible-playbook -i ../dynamic_inventory.json playbooks/bind-dns.yml
+#
+# To add new DNS records, edit the dns_records list below and re-run.
+
+- name: Configure BIND DNS servers
+  hosts: dns
+  become: true
+
+  vars:
+    dns_zone: dev.example_company_name.com
+    dns_network: 10.90.208
+    dns_reverse_zone: "208.90.10.in-addr.arpa"
+
+    primary_dns_ip: 10.90.208.16
+    secondary_dns_ip: 10.90.208.17
+
+    dns_serial: "{{ ansible_date_time.epoch }}"
+
+    # ── DNS Records ──────────────────────────────────────────────────────────
+    # Add new A records here and re-run the playbook.
+    dns_records:
+      - name: gitlab
+        ip: 10.90.208.166
+      - name: nexus
+        ip: 10.90.208.172
+
+  tasks:
+    - name: Install BIND9
+      ansible.builtin.apt:
+        name:
+          - bind9
+          - bind9utils
+          - bind9-dnsutils
+        state: present
+        update_cache: true
+
+    - name: Configure named.conf.options
+      ansible.builtin.copy:
+        dest: /etc/bind/named.conf.options
+        content: |
+          options {
+              directory "/var/cache/bind";
+
+              forwarders {
+                  1.1.1.1;
+                  8.8.8.8;
+              };
+
+              allow-query { any; };
+              allow-transfer { {{ secondary_dns_ip }}; };
+
+              dnssec-validation auto;
+              listen-on { any; };
+              listen-on-v6 { none; };
+
+              recursion yes;
+          };
+      notify: Restart BIND
+
+    # ── Primary DNS ──────────────────────────────────────────────────────────
+    - name: Configure named.conf.local (primary)
+      ansible.builtin.copy:
+        dest: /etc/bind/named.conf.local
+        content: |
+          zone "{{ dns_zone }}" {
+              type master;
+              file "/etc/bind/zones/db.{{ dns_zone }}";
+              allow-transfer { {{ secondary_dns_ip }}; };
+              also-notify { {{ secondary_dns_ip }}; };
+          };
+
+          zone "{{ dns_reverse_zone }}" {
+              type master;
+              file "/etc/bind/zones/db.{{ dns_reverse_zone }}";
+              allow-transfer { {{ secondary_dns_ip }}; };
+              also-notify { {{ secondary_dns_ip }}; };
+          };
+      when: inventory_hostname == "bind-1"
+      notify: Restart BIND
+
+    - name: Create zones directory
+      ansible.builtin.file:
+        path: /etc/bind/zones
+        state: directory
+        owner: bind
+        group: bind
+        mode: "0755"
+      when: inventory_hostname == "bind-1"
+
+    - name: Create forward zone file (primary)
+      ansible.builtin.copy:
+        dest: "/etc/bind/zones/db.{{ dns_zone }}"
+        owner: bind
+        group: bind
+        mode: "0644"
+        content: |
+          $TTL    604800
+          @       IN      SOA     ns1.{{ dns_zone }}. admin.{{ dns_zone }}. (
+                              {{ dns_serial }}  ; Serial
+                              3600              ; Refresh
+                              1800              ; Retry
+                              604800            ; Expire
+                              86400 )           ; Negative Cache TTL
+
+          ; Name servers
+          @       IN      NS      ns1.{{ dns_zone }}.
+          @       IN      NS      ns2.{{ dns_zone }}.
+
+          ; Name server A records
+          ns1     IN      A       {{ primary_dns_ip }}
+          ns2     IN      A       {{ secondary_dns_ip }}
+
+          ; Application records
+          {% for record in dns_records %}
+          {{ record.name }}    IN      A       {{ record.ip }}
+          {% endfor %}
+      when: inventory_hostname == "bind-1"
+      notify: Restart BIND
+
+    - name: Create reverse zone file (primary)
+      ansible.builtin.copy:
+        dest: "/etc/bind/zones/db.{{ dns_reverse_zone }}"
+        owner: bind
+        group: bind
+        mode: "0644"
+        content: |
+          $TTL    604800
+          @       IN      SOA     ns1.{{ dns_zone }}. admin.{{ dns_zone }}. (
+                              {{ dns_serial }}  ; Serial
+                              3600              ; Refresh
+                              1800              ; Retry
+                              604800            ; Expire
+                              86400 )           ; Negative Cache TTL
+
+          @       IN      NS      ns1.{{ dns_zone }}.
+          @       IN      NS      ns2.{{ dns_zone }}.
+
+          ; PTR records
+          16      IN      PTR     ns1.{{ dns_zone }}.
+          17      IN      PTR     ns2.{{ dns_zone }}.
+          {% for record in dns_records %}
+          {{ record.ip.split('.')[-1] }}      IN      PTR     {{ record.name }}.{{ dns_zone }}.
+          {% endfor %}
+      when: inventory_hostname == "bind-1"
+      notify: Restart BIND
+
+    # ── Secondary DNS ────────────────────────────────────────────────────────
+    - name: Configure named.conf.local (secondary)
+      ansible.builtin.copy:
+        dest: /etc/bind/named.conf.local
+        content: |
+          zone "{{ dns_zone }}" {
+              type slave;
+              file "/var/cache/bind/db.{{ dns_zone }}";
+              masters { {{ primary_dns_ip }}; };
+          };
+
+          zone "{{ dns_reverse_zone }}" {
+              type slave;
+              file "/var/cache/bind/db.{{ dns_reverse_zone }}";
+              masters { {{ primary_dns_ip }}; };
+          };
+      when: inventory_hostname == "bind-2"
+      notify: Restart BIND
+
+    - name: Enable and start BIND
+      ansible.builtin.systemd:
+        name: named
+        enabled: true
+        state: started
+
+  handlers:
+    - name: Restart BIND
+      ansible.builtin.systemd:
+        name: named
+        state: restarted

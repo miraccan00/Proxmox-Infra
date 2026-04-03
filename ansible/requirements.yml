@@ -1,0 +1,6 @@
+---
+# Ansible Galaxy collections required for ansible/ playbooks.
+# All playbooks use only ansible.builtin — no extra collections needed.
+#
+# Install with: ansible-galaxy collection install -r ansible/requirements.yml
+collections: []

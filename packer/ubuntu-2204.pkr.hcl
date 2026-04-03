@@ -105,10 +105,12 @@ source "proxmox-iso" "ubuntu-2204" {
   vm_name              = var.template_name
   template_description = "Ubuntu 22.04 Cloud Image - Built with Packer"
 
-  iso_url          = var.iso_url
-  iso_checksum     = var.iso_checksum
-  iso_storage_pool = "local"
-  unmount_iso      = true
+  boot_iso {
+    iso_url          = var.iso_url
+    iso_checksum     = var.iso_checksum
+    iso_storage_pool = "local"
+    unmount          = true
+  }
 
   qemu_agent = true
   scsi_controller = "virtio-scsi-single"
